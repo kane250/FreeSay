@@ -23,6 +23,10 @@ pub struct BluetoothDevice {
     pub connected: bool,
     /// 远程设备已启用 GATT 时返回 1（服务枚举就绪）。
     pub services_resolved: bool,
+    /// 电量百分比（org.bluez.Battery1；仅连接中的设备有值）。
+    pub battery: Option<u8>,
+    /// Modalias 字符串，如 "bluetooth:v2717p032BdXXXX"（小米 vendor=2717）。
+    pub modalias: String,
 }
 
 const BLUEZ_SERVICE: &str = "org.bluez";
@@ -53,6 +57,13 @@ pub fn list_devices() -> Result<Vec<BluetoothDevice>, PlatformError> {
         let Some(props) = ifaces.get(DEVICE_IFACE) else {
             continue;
         };
+        let battery = ifaces
+            .get("org.bluez.Battery1")
+            .and_then(|b| b.get("Percentage"))
+            .and_then(|v| match &**v {
+                Value::U16(p) => Some(*p as u8),
+                _ => None,
+            });
         devices.push(BluetoothDevice {
             path: path.to_string(),
             address: val_str(props, "Address"),
@@ -60,6 +71,8 @@ pub fn list_devices() -> Result<Vec<BluetoothDevice>, PlatformError> {
             paired: val_bool(props, "Paired"),
             connected: val_bool(props, "Connected"),
             services_resolved: val_bool(props, "ServicesResolved"),
+            battery,
+            modalias: val_str(props, "Modalias"),
         });
     }
     devices.sort_by(|a, b| a.address.cmp(&b.address));
@@ -84,6 +97,31 @@ fn val_bool(props: &HashMap<String, OwnedValue>, key: &str) -> bool {
             _ => None,
         })
         .unwrap_or(false)
+}
+
+/// 发起 BlueZ 连接（Device1.Connect）。阻塞至链路建立或超时，
+/// HID 与 GATT 服务发现由 BlueZ 后台完成（ServicesResolved 变 true）。
+pub fn connect_device(path: &str) -> Result<(), PlatformError> {
+    call_device_method(path, "Connect")
+}
+
+/// 断开 BlueZ 连接（Device1.Disconnect）。
+pub fn disconnect_device(path: &str) -> Result<(), PlatformError> {
+    call_device_method(path, "Disconnect")
+}
+
+fn call_device_method(path: &str, method: &str) -> Result<(), PlatformError> {
+    let conn = zbus::blocking::Connection::system()
+        .map_err(|e| PlatformError::Bluez(format!("连接系统总线失败：{e}")))?;
+    conn.call_method(
+        Some(BLUEZ_SERVICE),
+        path,
+        Some(DEVICE_IFACE),
+        method,
+        &(),
+    )
+    .map_err(|e| PlatformError::Bluez(format!("{method} 失败：{e}")))?;
+    Ok(())
 }
 
 /// ATVV GATT 传输抽象：连接生命周期与特征流。

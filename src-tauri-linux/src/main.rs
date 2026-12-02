@@ -8,6 +8,7 @@
 //!   stub 返回，随移植推进逐个替换为真实现（替换时同步更新
 //!   本文件 generate_handler 名单与 stub 文件）。
 
+mod connect;
 mod stubs_generated;
 
 use serde_json::{json, Value};
@@ -98,9 +99,15 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_runtime_snapshot,
+            connect::scan_paired_remotes,
+            connect::get_connection_snapshot,
+            connect::connect_remote,
+            connect::disconnect_remote,
+            connect::pair_guard_pending,
+            connect::pair_guard_note_removal,
+            connect::bond_health,
             stubs_generated::activate_app_for_learning,
             stubs_generated::begin_key_observation,
-            stubs_generated::bond_health,
             stubs_generated::cancel_macro,
             stubs_generated::check_app_update,
             stubs_generated::clear_membership_payment_handoff,
@@ -108,7 +115,6 @@ fn main() {
             stubs_generated::complete_onboarding,
             stubs_generated::complete_runtime_simulation_smoke,
             stubs_generated::connect_agent_client,
-            stubs_generated::connect_remote,
             stubs_generated::copy_mapping_profile,
             stubs_generated::create_agent_authorization,
             stubs_generated::create_membership_payment_handoff,
@@ -119,7 +125,6 @@ fn main() {
             stubs_generated::delete_transcript_application,
             stubs_generated::delete_transcript_recording,
             stubs_generated::disable_rc003_capture,
-            stubs_generated::disconnect_remote,
             stubs_generated::enable_rc003_capture,
             stubs_generated::end_key_observation,
             stubs_generated::expire_membership_payment_handoff,
@@ -137,7 +142,6 @@ fn main() {
             stubs_generated::get_button_mapping_snapshot,
             stubs_generated::get_capture_support,
             stubs_generated::get_combined_actions,
-            stubs_generated::get_connection_snapshot,
             stubs_generated::get_diagnostic_report,
             stubs_generated::get_gain_db,
             stubs_generated::get_ime_status,
@@ -186,8 +190,6 @@ fn main() {
             stubs_generated::open_membership_payment_scheme,
             stubs_generated::open_recommendations_website,
             stubs_generated::open_windows_settings,
-            stubs_generated::pair_guard_note_removal,
-            stubs_generated::pair_guard_pending,
             stubs_generated::pick_custom_app,
             stubs_generated::purchase_membership,
             stubs_generated::redeem_membership,
@@ -205,7 +207,6 @@ fn main() {
             stubs_generated::save_button_mappings,
             stubs_generated::save_macro,
             stubs_generated::save_onboarding_step,
-            stubs_generated::scan_paired_remotes,
             stubs_generated::scan_registered_apps,
             stubs_generated::select_audio_endpoint,
             stubs_generated::set_active_mapping_profile,
