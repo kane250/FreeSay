@@ -1,26 +1,83 @@
-# <p align="center">自由麦 FreeSay for Windows</p>
+# <p align="center">自由麦 FreeSay</p>
 
 <p align="center">
 把蓝牙语音遥控器变成电脑的无线麦克风与快捷键面板
 </p>
 
 <p align="center">
-<img alt="version" src="https://img.shields.io/badge/version-1.1.7-5f62db">
-<img alt="platform" src="https://img.shields.io/badge/Windows-10%201809%2B%20x64-0078d4">
+<img alt="windows" src="https://img.shields.io/badge/Windows-10%201809%2B%20x64%20%C2%B7%20v1.1.7-0078d4">
+<img alt="linux" src="https://img.shields.io/badge/Linux-Manjaro%20%C2%B7%20KDE%20Wayland%20%C2%B7%20%E7%A7%BB%E6%A4%8D%E4%B8%AD-30a46c">
 <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--only-2ea043">
 <img alt="stack" src="https://img.shields.io/badge/Tauri%202%20%C2%B7%20Vue%203%20%C2%B7%20Rust-4b5563">
 </p>
 
 <p align="center">
-<a href="https://github.com/guiyko/FreeSay/releases/latest">下载安装包</a> ·
+<a href="https://github.com/guiyko/FreeSay/releases/latest">Windows 安装包（上游）</a> ·
+<a href="https://github.com/kane250/FreeSay/tree/linux">Linux 移植分支</a> ·
 <a href="docs/installation-and-configuration.md">安装与配置指南</a> ·
-<a href="docs/ui-guide/README.md">界面与功能说明</a> ·
-<a href="https://github.com/guiyko/FreeSay/releases">更新记录</a>
+<a href="docs/ui-guide/README.md">界面与功能说明</a>
 </p>
 
-> **当前状态：v1.1.7 · 保持现状，短期无更新计划。** 版本、安装包、构建方式与文档索引见 [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md)。
+> **本仓库状态**：[kane250](https://github.com/kane250) 的 fork，主线是 **Linux（Manjaro/KDE/Wayland）移植**——`main` 与 `linux` 分支内容一致，在 `linux` 分支开发、阶段性快进同步 `main`。Windows 原版（[guiyko/FreeSay](https://github.com/guiyko/FreeSay)）为 v1.1.7 冻结状态，其文档保留在本文后半部分。
 
 ---
+
+## Linux（Manjaro）移植
+
+Windows 版的两大能力——**按住说话的语音输入**与**全按键映射**——正被原样带到 Linux。`sayall-core` 的 ATVV 协议层（ADPCM/PCM 解码、会话状态机）**零改动复用**，平台差异全部收敛在新 crate `sayall-linux` 里；Windows 工程一行不动（冻结期尊重上游），Linux 壳走独立工程 `src-tauri-linux`。
+
+### 架构映射
+
+| Windows 实现 | Linux 实现 | 说明 |
+| --- | --- | --- |
+| WinRT BLE GATT | BlueZ D-Bus（设备发现/连接已实现，ATVV GATT 接入中） | ATVV UUID 单一来源引用 `sayall-core` |
+| VB-CABLE 虚拟声卡 + WASAPI | PipeWire `module-null-sink` 虚拟麦克风源 | 免装驱动免重启，ATVV PCM 16k mono 与录音端零重采样 |
+| SendInput 快捷键模拟 | ydotool（uinput 层） | Wayland 下唯一可靠注入路径 |
+| Raw Input + 提权 Helper（HID 报告层截获） | **evdev 直读** | 返回/音量±/电源全键天然可见，无需提权、无吞键问题 |
+| 豆包/微信输入法（监听虚拟麦克风） | **fcitx5 + wowtype**（微信输入法离线模型本机识别） | 语音前置检查走 fcitx5 D-Bus（英文键盘态语音静默） |
+| 注册表加密记录自愈 | 无此问题域 | 整块删除 |
+
+### 实机验收进度（2026-12-02）
+
+| 能力 | 状态 |
+| --- | --- |
+| 按键：捕获 → 映射 → 注入 | ✅ **真机闭环**——BA-05 遥控器 38 次映射注入全部成功，down/up 成对零丢失 |
+| 语音（电脑侧）：虚拟源 + 语音键触发 + wowtype 录音识别 | ✅ 全链路实证（注入右 Alt → 录音流精确接住虚拟源音频） |
+| 语音（遥控器侧）：ATVV GATT 音频流 | ⏳ 工具就绪（`gatt_sniff`），待带麦克风的 ATVV 遥控器接入 |
+| KDE 壳：窗口 / 导航 / 主题 | ✅ WebKitGTK 渲染通过，142 命令契约面对齐（连接页 7 命令已真实现） |
+
+### 实测设备档案
+
+| 设备 | 结论 |
+| --- | --- |
+| 暴风墨镜 BA-05（nRF HID 遥控器） | 按键映射验收设备；音量/返回等全键可见 |
+| 中移动机顶盒遥控器 GR-AC | 按键走红外、蓝牙仅私有语音通道，无 HID/ATVV，不适合（私有协议逆向入档待办） |
+| AI_Remote_Voice（ATVV 形态） | 语音正主，待重新配对验证 |
+
+### 环境与尝试（开发中，未打包）
+
+```bash
+# 依赖：rust 1.100+ · pnpm · webkit2gtk-4.1 · bluez · ydotool · fcitx5 + wowtype（语音）
+sudo usermod -aG input $USER && relogin   # evdev 按键捕获需要
+systemctl --user enable --now ydotool.service
+
+pnpm install && pnpm build
+cargo run -p sayall-linux-app             # KDE 壳（Tauri 2）
+
+cargo run -p sayall-linux --example bluez_scan   # 蓝牙设备清单
+cargo run -p sayall-linux --example evdev_list    # 输入设备枚举
+cargo run -p sayall-linux --example key_mapper    # 按键映射端到端原型
+```
+
+### 路线图
+
+语音 ATVV GATT 接入（遥控器侧音频流） → Tauri 按键/语音页逐个点亮 → cpal PCM 泵入虚拟源 → PKGBUILD/AUR 发布。
+
+---
+
+## Windows 原版（上游 guiyko/FreeSay）
+
+以下为上游 v1.1.7 的原版文档。
 
 ## 项目介绍
 
