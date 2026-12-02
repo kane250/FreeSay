@@ -3231,6 +3231,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sayall-linux-app"
+version = "0.0.0"
+dependencies = [
+ "sayall-linux",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-opener",
+]
+
+[[package]]
 name = "sayall-mcp"
 version = "0.0.0"
 dependencies = [

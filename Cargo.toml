@@ -7,6 +7,7 @@ members = [
     "crates/sayall-windows-button-profiles",
     "crates/sayall-windows-common-phrases",
     "src-tauri",
+    "src-tauri-linux",
 ]
 resolver = "2"
 
