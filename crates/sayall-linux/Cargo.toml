@@ -1,0 +1,16 @@
+[package]
+name = "sayall-linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sayall-core = { path = "../sayall-core" }
+# BlueZ / fcitx5 均走 D-Bus；blocking API 与主工程同步命令层形态一致。
+zbus = { version = "5", features = ["blocking-api"] }
+# evdev：遥控器 HID 按键捕获（/dev/input/event*，蓝牙设备 uniq=MAC）。
+evdev = "0.13"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
